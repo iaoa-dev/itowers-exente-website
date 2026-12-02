@@ -42,6 +42,14 @@
   button{cursor:pointer;border:none;border-radius:7px;font-size:14px;font-weight:600;padding:11px 14px}
   #btnPdf{width:100%;margin-top:18px;background:var(--accent);color:#fff}
   #btnPdf:hover{background:#2c4f7c}
+  #btnSign{width:100%;margin-top:18px;background:var(--good);color:#fff}
+  #btnSign:hover{background:#08622f}
+  #btnSign:disabled{opacity:.6;cursor:wait}
+  #btnPdf.secondary{margin-top:8px;background:#e7ecf2;color:#243b53;font-size:12px}
+  .cert-info{font-size:12px;background:#f3f6f9;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px;line-height:1.5;word-break:break-word}
+  .cert-info.bad{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+  .chk{display:flex;gap:6px;align-items:center;font-weight:400;font-size:12px}
+  .chk input{width:auto}
   .btn2{background:#e7ecf2;color:#243b53;font-size:12px;padding:7px 10px}
   .btn2:hover{background:#d9e2ec}
   details{margin-top:16px;border-top:1px dashed var(--line);padding-top:10px}
@@ -205,8 +213,45 @@
     <input id="baseAmt" type="number" min="0" step="0.01" placeholder="0.00">
     <div class="hint" id="taxHint"></div>
 
-    <button id="btnPdf">⬇ Generate PDF (Print &rarr; Save as PDF)</button>
+    <button id="btnSign">🔏 Generate digitally signed PDF</button>
+    <button id="btnPdf" class="secondary">⬇ Unsigned PDF (Print &rarr; Save as PDF)</button>
     <div class="toast" id="toast"></div>
+
+    <details id="sigPanel">
+      <summary>🔏 Signing certificate</summary>
+      <div class="hint" style="margin-top:6px">Signed PDFs are created and signed entirely in this browser. The certificate file and its password are never uploaded anywhere.</div>
+      <label>Certificate file (.p12 / .pfx)</label>
+      <input id="sigFile" type="file" accept=".p12,.pfx,application/x-pkcs12">
+      <label>Certificate password</label>
+      <input id="sigPass" type="password" autocomplete="off" placeholder="Password of the .p12 file">
+      <label class="chk"><input id="sigRemember" type="checkbox"> Remember my certificate on this device, so I can sign without the file or password</label>
+      <div class="hint">Only tick this on your own computer and your own browser profile. Anyone who can use this browser profile could then sign invoices in your name. Use <b>Forget</b> to remove it.</div>
+      <div class="cert-info" id="sigInfo">No certificate loaded.</div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn2" id="btnSigCheck" type="button">Check certificate</button>
+        <button class="btn2" id="btnSigCer" type="button">Download public certificate (.cer)</button>
+        <button class="btn2" id="btnSigForget" type="button">Forget certificate</button>
+      </div>
+
+      <details style="margin-top:10px">
+        <summary>➕ Create my signing certificate (one-time, per person)</summary>
+        <div class="hint" style="margin-top:6px">Each person who issues invoices creates <b>their own</b> certificate, in their own name. Signed invoices then show who signed them. The certificate downloads as a .p12 file: keep it and its password to yourself, and don't share them. Adobe Reader shows a self-signed signature as "validity unknown" until the certificate is trusted: see <b>finance/SIGNING.md</b>.</div>
+        <label>Your email (must be one of the association's approved signer emails)</label>
+        <input id="newEmail" type="email" placeholder="you@example.com">
+        <div class="hint" id="newEmailHint">Only the committee's approved signer emails can create a certificate here. This check prevents mistakes; it is not a security lock, because the website has no server.</div>
+        <label>Your full name (as it should appear on invoices)</label>
+        <input id="newCn" placeholder="e.g. Karthik Raman">
+        <label>Your role (optional)</label>
+        <input id="newRole" placeholder="e.g. Treasurer">
+        <div class="row">
+          <div><label>Password</label><input id="newPass" type="password" autocomplete="new-password"></div>
+          <div><label>Repeat password</label><input id="newPass2" type="password" autocomplete="new-password"></div>
+        </div>
+        <label>Valid for (years)</label>
+        <input id="newYears" type="number" min="1" max="10" value="5">
+        <button class="btn2" id="btnSigNew" type="button" style="margin-top:8px">Create and download certificate</button>
+      </details>
+    </details>
 
     <details>
       <summary>⚙ Numbering settings</summary>
@@ -236,7 +281,7 @@
 
     <details>
       <summary>📒 Document register (issued from this browser)</summary>
-      <div id="regWrap"><table id="regTable"><thead><tr><th>Type</th><th>Number</th><th>Date</th><th>Customer</th><th>Total (₹)</th></tr></thead><tbody></tbody></table></div>
+      <div id="regWrap"><table id="regTable"><thead><tr><th>Type</th><th>Number</th><th>Date</th><th>Customer</th><th>Total (₹)</th><th>Signed by</th></tr></thead><tbody></tbody></table></div>
       <div class="row" style="margin-top:8px">
         <button class="btn2" id="btnXlsx">Export Excel (.xlsx)</button>
         <button class="btn2" id="btnCsv">Export CSV</button>
@@ -484,7 +529,7 @@ function renderReg(){
   getReg().slice().reverse().forEach(r=>{
     const tr=document.createElement("tr");
     const typeLabel = r.type==="CREDIT" ? "Credit Note" : "Invoice";
-    [typeLabel,r.no,r.date,r.cust,inr(r.total)].forEach((v,i)=>{
+    [typeLabel,r.no,r.date,r.cust,inr(r.total),r.signed?r.signer:"(unsigned)"].forEach((v,i)=>{
       const td=document.createElement("td");td.textContent=v;
       if(i===4)td.style.textAlign="right";
       if(i===0&&r.type==="CREDIT")td.style.color="#9a3412";
@@ -503,44 +548,290 @@ function renderReg(){
 }
 
 /* ---------------- PDF generation ---------------- */
-let printedThisCycle=false;
-function generatePdf(){
+/* Checks the form before a document is issued. Returns the computed totals, or null to stop. */
+function validateDoc(){
   render();
   const t=compute();
   const isCN = DOC==="CREDIT";
   const docWord = isCN ? "credit note" : "invoice";
-  if(t.base<=0){ alert(`Please enter a Base Amount greater than zero for the ${docWord}.`); return; }
-  if(!$("custName").value.trim()){ alert("Please enter the Customer / Client Name."); return; }
-  if(isCN && !$("origNo").value.trim() && !confirm("No original invoice number is referenced.\n\nGST credit notes should reference the original tax invoice. Generate anyway?")) return;
-  if(t.gstin && !GSTIN_RE.test(t.gstin) && !confirm(`The customer GSTIN doesn't match the standard 15-character format.\n\nGenerate the ${docWord} anyway?`)) return;
+  if(t.base<=0){ alert(`Please enter a Base Amount greater than zero for the ${docWord}.`); return null; }
+  if(!$("custName").value.trim()){ alert("Please enter the Customer / Client Name."); return null; }
+  if(isCN && !$("origNo").value.trim() && !confirm("No original invoice number is referenced.\n\nGST credit notes should reference the original tax invoice. Generate anyway?")) return null;
+  if(t.gstin && !GSTIN_RE.test(t.gstin) && !confirm(`The customer GSTIN doesn't match the standard 15-character format.\n\nGenerate the ${docWord} anyway?`)) return null;
+  return t;
+}
 
+/* Logs an issued document to the register and advances the right serial. */
+function logIssued(issuedNo, t, extra){
+  const isCN = DOC==="CREDIT";
+  const docWord = isCN ? "credit note" : "invoice";
+  const reg=getReg();
+  reg.push(Object.assign({
+    type:DOC, no:issuedNo, date:$("pInvDate").textContent,
+    cust:$("custName").value.trim(), gstin:t.gstin||"Unregistered",
+    sac:SERVICES[$("svc").selectedIndex].sac,
+    origNo: isCN ? ($("origNo").value.trim()||"") : "",
+    reason: isCN ? CN_REASONS[$("cnReason").selectedIndex] : "",
+    base:t.base, cgst:t.cgst, sgst:t.sgst, igst:t.igst, total:Math.round(t.total*100)/100
+  }, extra||{}));
+  store.set(K.reg,JSON.stringify(reg));
+  const c=cfg();
+  if(isCN){ store.set(K.seqCN,String(c.seqCN+1)); $("cfgSeqCN").value=c.seqCN+1; }
+  else    { store.set(K.seq,  String(c.seq+1));   $("cfgSeq").value  =c.seq+1; }
+  renderReg(); render();
+  const toast=$("toast");
+  toast.style.display="block";
+  toast.textContent=`✔ ${issuedNo} ${extra&&extra.signed?"signed and ":""}logged. Next ${docWord} number: ${docNumber(DOC)}`;
+  setTimeout(()=>toast.style.display="none",6000);
+}
+
+let printedThisCycle=false;
+function generatePdf(){
+  const t=validateDoc(); if(!t) return;
   const issuedNo = docNumber(DOC);
   printedThisCycle=false;
   const after = () => {
     if(printedThisCycle) return; printedThisCycle=true;
-    // log to register + advance the right serial
-    const reg=getReg();
-    reg.push({
-      type:DOC, no:issuedNo, date:$("pInvDate").textContent,
-      cust:$("custName").value.trim(), gstin:t.gstin||"Unregistered",
-      sac:SERVICES[$("svc").selectedIndex].sac,
-      origNo: isCN ? ($("origNo").value.trim()||"") : "",
-      reason: isCN ? CN_REASONS[$("cnReason").selectedIndex] : "",
-      base:t.base, cgst:t.cgst, sgst:t.sgst, igst:t.igst, total:Math.round(t.total*100)/100
-    });
-    store.set(K.reg,JSON.stringify(reg));
-    const c=cfg();
-    if(isCN){ store.set(K.seqCN,String(c.seqCN+1)); $("cfgSeqCN").value=c.seqCN+1; }
-    else    { store.set(K.seq,  String(c.seq+1));   $("cfgSeq").value  =c.seq+1; }
-    renderReg(); render();
-    const toast=$("toast");
-    toast.style.display="block";
-    toast.textContent=`✔ ${issuedNo} logged. Next ${docWord} number: ${docNumber(DOC)}`;
-    setTimeout(()=>toast.style.display="none",6000);
+    logIssued(issuedNo, t);
   };
   window.onafterprint = after;
   window.print();
   setTimeout(after, 1500); // fallback for browsers that don't fire onafterprint
+}
+
+/* ---------------- Digital signature (runs entirely in this browser) ---------------- */
+const SIG_KEY = "iaoa_sig_p12";
+/* Email addresses allowed to create a signing certificate on this page (one per signer).
+   Edit this list to change who can create one. NOTE: the website has no server, so anyone
+   who copies or edits this page can remove this check. It prevents mistakes; it is not a
+   security control. See finance/SIGNING.md. */
+/* Each signer is listed by a fingerprint of their email instead of the email itself, so the
+   addresses can't be read from this public page. To add someone: open this page, press F12,
+   and in the Console run   iaoaEmailFingerprint("their.email@example.com")
+   then paste the result as a new line below with their name and role. */
+const SIGNER_EMAIL_SALT = "iaoa-signer-v1:";
+const ALLOWED_SIGNERS = [
+  { emailFp:"644ecdfb4f1e864c4114dc38c743c551c00b79e9ab95581f8858beacbf00b00f", name:"Karthik Pattabhi Raman", role:"President" },
+  { emailFp:"3549c0859163d64c6535a24c76c051993aa0f9284575dad016e605ae4f1d8415", name:"Ankit Kumar", role:"Vice President" },
+  { emailFp:"a0f48f86661b3a821d79b0988e46fa2368e17de7cccec5d004ffc8ced325ff5b", name:"Vasant Mahendran", role:"Secretary" },
+  { emailFp:"d22b0f59f5589aff6f02307221c687a0b9fd9c979d0c30a60a8e0c9e3098c234", name:"Satyan Ranjan Kathua", role:"Treasurer" },
+  { emailFp:"cc562ca230121ca1906fec98ad82a484226ab919b78510bcd80c873a894f7c27", name:"Nalini Sinha", role:"Joint Treasurer" },
+];
+async function iaoaEmailFingerprint(email){
+  const d=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SIGNER_EMAIL_SALT+String(email).trim().toLowerCase()));
+  return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+window.iaoaEmailFingerprint = iaoaEmailFingerprint;
+async function allowedSigner(e){
+  if(!String(e).trim()) return null;
+  const f=await iaoaEmailFingerprint(e);
+  return ALLOWED_SIGNERS.find(a=>a.emailFp===f) || null;
+}
+/* People allowed to sign, by the SHA-256 fingerprint of their certificate
+   (shown under "Signing certificate" once a certificate is loaded). When this
+   list is not empty, the page warns about any certificate not on it.
+   Add one line per person after they create their certificate (see finance/SIGNING.md). */
+const KNOWN_SIGNERS = {
+  // "AB:CD:...:EF": "Karthik Raman (Treasurer)",
+};
+function knownSigner(info){ return KNOWN_SIGNERS[info.fingerprint] || null; }
+let sigP12 = null;      // Uint8Array of the loaded .p12
+let sigSavedPwd = "";   // password restored from this device's remembered certificate (memory only)
+const sigPwd = () => $("sigPass").value || sigSavedPwd;
+
+/* Remembered certificate (opt-in, per browser profile).
+   Stored in IndexedDB: the .p12 file plus its password encrypted with AES-GCM under a
+   non-extractable WebCrypto key that is itself kept in IndexedDB. Page scripts can use the key
+   but cannot read it out, so the password is never stored in plain text. */
+const sigVault = {
+  db(){ return new Promise((res,rej)=>{ const r=indexedDB.open("iaoa-signing",1);
+    r.onupgradeneeded=()=>r.result.createObjectStore("vault");
+    r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
+  async tx(mode, fn){ const db=await this.db(); return new Promise((res,rej)=>{
+    const t=db.transaction("vault",mode), st=t.objectStore("vault"); let out;
+    Promise.resolve(fn(st)).then(v=>{ out=v; });
+    t.oncomplete=()=>{ db.close(); res(out); }; t.onerror=()=>{ db.close(); rej(t.error); }; }); },
+  get(){ return this.tx("readonly", st=>new Promise(r=>{ const q=st.get("cert"); q.onsuccess=()=>r(q.result||null); q.onerror=()=>r(null); })); },
+  async save(p12, password){
+    const key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const enc=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(password));
+    await this.tx("readwrite", st=>{ st.put({ key, iv, enc:new Uint8Array(enc), p12:new Uint8Array(p12), savedAt:new Date().toISOString() }, "cert"); });
+  },
+  async load(){
+    const v=await this.get(); if(!v) return null;
+    const pw=await crypto.subtle.decrypt({name:"AES-GCM",iv:v.iv},v.key,v.enc);
+    return { p12:new Uint8Array(v.p12), password:new TextDecoder().decode(pw) };
+  },
+  clear(){ return this.tx("readwrite", st=>{ st.delete("cert"); }); }
+};
+async function sigRememberNow(){
+  if(!sigP12) return false;
+  const info=await sigCheck(true);
+  if(!info){ sigShow("Enter the certificate's correct password to remember it on this device.", true); return false; }
+  try{ await sigVault.save(sigP12, sigPwd()); sigSavedPwd=sigPwd();
+       sigShow(describeCert(info)+"<br>✔ Remembered on this device. You can sign without the file or password."); return true; }
+  catch(e){ $("sigRemember").checked=false; sigShow("This browser could not remember the certificate ("+esc(e.message||e)+"). Choose the file and password each time instead.", true); return false; }
+}
+let sigLib = null;      // window.IAOASign once loaded
+function loadSigLib(){
+  if(sigLib) return Promise.resolve(sigLib);
+  return new Promise((res,rej)=>{
+    const sc=document.createElement("script");
+    sc.src="vendor/iaoa-pdf-sign.js";
+    sc.onload=()=>{ sigLib=window.IAOASign; sigLib?res(sigLib):rej(new Error("Signing library did not load.")); };
+    sc.onerror=()=>rej(new Error("Could not load the signing library (vendor/iaoa-pdf-sign.js)."));
+    document.head.appendChild(sc);
+  });
+}
+const b64 = { enc:u8=>{let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);},
+              dec:s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)) };
+function sigShow(html, bad){ const el=$("sigInfo"); el.innerHTML=html; el.classList.toggle("bad",!!bad); }
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function fmtDate(d){ return d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}); }
+function describeCert(info){
+  const known=knownSigner(info), listed=Object.keys(KNOWN_SIGNERS).length>0;
+  return `<b>${esc(info.commonName||info.organization)}</b>`+(info.role?` · ${esc(info.role)}`:"")+(info.email?` · ${esc(info.email)}`:"")+
+    (listed?(known?` <span style="color:#0a7a3d">✔ on the association's signer list</span>`:` <span style="color:#b45309">⚠ not on the association's signer list</span>`):"")+`<br>`+
+    (info.selfSigned?"Self-signed certificate":"Issued by "+esc(info.issuer))+
+    `<br>Valid ${fmtDate(info.validFrom)} to ${fmtDate(info.validTo)}`+(info.expired?" <b>(EXPIRED)</b>":"")+
+    `<br><span style="font-size:10px;color:#6b7280">SHA-256 ${esc(info.fingerprint)}</span>`;
+}
+async function sigCheck(quiet){
+  if(!sigP12){ sigShow("No certificate loaded. Choose a .p12 file above, or create one below.", !quiet); return null; }
+  try{
+    const lib=await loadSigLib();
+    const info=lib.inspectP12(sigP12, sigPwd());
+    sigShow(describeCert(info), info.expired || (Object.keys(KNOWN_SIGNERS).length>0 && !knownSigner(info)));
+    return info;
+  }catch(e){
+    const wrongPass=/password|mac|decrypt|Invalid/i.test(e.message||"");
+    sigShow(wrongPass?"Certificate loaded. Enter its password to use it.":"Could not read the certificate: "+esc(e.message), !quiet);
+    return null;
+  }
+}
+async function sigSetFile(u8, remember){
+  sigP12=u8; sigSavedPwd="";
+  if(remember && $("sigPass").value) await sigRememberNow(); else await sigCheck(true);
+}
+function download(bytes, name, type){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([bytes],{type}));
+  a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+
+async function generateSignedPdf(){
+  const btn=$("btnSign");
+  if(!sigP12){ $("sigPanel").open=true; sigShow("Load the association's .p12 certificate first (or create one below).", true); $("sigFile").focus(); return; }
+  if(!sigPwd()){ $("sigPanel").open=true; sigShow("Enter the certificate password to sign.", true); $("sigPass").focus(); return; }
+  const t=validateDoc(); if(!t) return;
+  const issuedNo=docNumber(DOC);
+  const isCN = DOC==="CREDIT";
+  const label = isCN ? "Credit Note" : "Tax Invoice";
+  const old=btn.innerHTML; btn.disabled=true; btn.innerHTML="⏳ Signing…";
+  try{
+    const lib=await loadSigLib();
+    const pre=lib.inspectP12(sigP12, sigPwd());
+    if(Object.keys(KNOWN_SIGNERS).length && !knownSigner(pre) &&
+       !confirm(`The certificate of "${pre.commonName}" is not on the association's list of signers.\n\nSign anyway?`)) return;
+    let stampRect=null;
+    const result=await lib.signElementToPdf($("page"), sigP12, sigPwd(), {
+      title: `${label} ${issuedNo}`,
+      subject: `${label} ${issuedNo} · ${$("custName").value.trim()} · ₹ ${inr(t.total)}`,
+      reason: `${label} ${issuedNo}`,
+      location: "Bengaluru, Karnataka, India",
+      stampNote: `${label} ${issuedNo}`,
+      onclone: doc=>{
+        // Capture the page at full size, and make room for the signature stamp.
+        const sc=doc.getElementById("pageScaler"); if(sc){ sc.style.transform="none"; sc.style.height="auto"; }
+        const pg=doc.getElementById("page"), d=doc.getElementById("pDigi");
+        d.textContent=""; d.style.height="15mm"; d.style.margin="1.5mm 0";
+        const pr=pg.getBoundingClientRect(), r=d.getBoundingClientRect();
+        stampRect={ x:(r.left-pr.left)/pr.width, y:(r.top-pr.top)/pr.height, w:r.width/pr.width, h:r.height/pr.height };
+      },
+      get stampRect(){ return stampRect; }
+    });
+    download(result.bytes, issuedNo.replace(/[\/\\]/g,"_")+"_signed.pdf", "application/pdf");
+    logIssued(issuedNo, t, { signed:true, signer:result.signer.commonName+(result.signer.role?` (${result.signer.role})`:""), certFp:result.signer.fingerprint, sha256:result.sha256, signedAt:result.signingTime.toISOString() });
+    sigShow(describeCert(result.signer));
+  }catch(e){
+    console.error(e);
+    const wrongPass=/password|mac|decrypt/i.test(e.message||"");
+    $("sigPanel").open=true;
+    sigShow(wrongPass?"Wrong certificate password. Nothing was issued.":"Signing failed, nothing was issued: "+esc(e.message||e), true);
+  }finally{ btn.disabled=false; btn.innerHTML=old; }
+}
+
+function sigInit(){
+  // Older versions kept only the file in localStorage: drop that copy.
+  try{ if(store.get(SIG_KEY)) store.set(SIG_KEY,""); }catch(e){}
+  (async()=>{
+    try{
+      const v=await sigVault.load(); if(!v) return;
+      sigP12=v.p12; sigSavedPwd=v.password; $("sigRemember").checked=true;
+      const info=await sigCheck(true);
+      if(info) sigShow(describeCert(info)+"<br>✔ Remembered on this device. Ready to sign.");
+    }catch(e){ console.warn("Remembered certificate unavailable:", e); }
+  })();
+  $("btnSign").addEventListener("click",generateSignedPdf);
+  $("sigFile").addEventListener("change",async e=>{
+    const f=e.target.files[0]; if(!f) return;
+    sigSetFile(new Uint8Array(await f.arrayBuffer()), $("sigRemember").checked);
+  });
+  $("sigPass").addEventListener("change",async()=>{ if($("sigRemember").checked && sigP12 && $("sigPass").value) await sigRememberNow(); else sigCheck(true); });
+  $("sigRemember").addEventListener("change",async e=>{
+    if(e.target.checked){
+      if(!sigP12 || !sigPwd()){ sigShow("Your certificate will be remembered on this device as soon as you load (or create) it and enter its password."); return; }
+      await sigRememberNow();
+    } else {
+      try{ await sigVault.clear(); }catch(err){}
+      sigSavedPwd=""; sigCheck(true);
+    }
+  });
+  $("btnSigCheck").addEventListener("click",()=>sigCheck(false));
+  $("btnSigForget").addEventListener("click",async()=>{
+    sigP12=null; sigSavedPwd=""; $("sigFile").value=""; $("sigPass").value=""; $("sigRemember").checked=false;
+    try{ store.set(SIG_KEY,""); }catch(e){}
+    try{ await sigVault.clear(); sigShow("Certificate forgotten on this device. No certificate loaded."); }
+    catch(e){ sigShow("Could not remove the remembered certificate: "+esc(e.message||e)+". Clear this site's data in the browser settings.", true); }
+  });
+  $("btnSigCer").addEventListener("click",async()=>{
+    const info=await sigCheck(false); if(!info) return;
+    download(info.certPem, "IAOA_signing_certificate_"+(info.commonName||"").replace(/[^A-Za-z0-9]+/g,"_")+".cer", "application/x-x509-ca-cert");
+  });
+  let autoFilled={cn:"",role:""};
+  $("newEmail").addEventListener("input",async()=>{
+    const v=$("newEmail").value, a=await allowedSigner(v), h=$("newEmailHint");
+    if(v!==$("newEmail").value) return; // a newer keystroke is being checked
+    if(a){
+      if(!$("newCn").value.trim() || $("newCn").value===autoFilled.cn){ $("newCn").value=a.name; autoFilled.cn=a.name; }
+      if(!$("newRole").value.trim() || $("newRole").value===autoFilled.role){ $("newRole").value=a.role; autoFilled.role=a.role; }
+      h.className="hint ok"; h.textContent=`✔ Approved signer: ${a.name}, ${a.role}`;
+    } else {
+      h.className="hint"; h.textContent="Only the committee's approved signer emails can create a certificate here. This check prevents mistakes; it is not a security lock, because the website has no server.";
+    }
+  });
+  $("btnSigNew").addEventListener("click",async()=>{
+    const cn=$("newCn").value.trim(), p1=$("newPass").value, p2=$("newPass2").value;
+    const years=Math.min(10,Math.max(1,parseInt($("newYears").value||"5",10)));
+    if(!cn){ alert("Please enter your full name."); return; }
+    const em=$("newEmail").value.trim();
+    if(!em){ alert("Please enter your email address."); return; }
+    if(!(await allowedSigner(em))){ alert(`${em} is not on the association's approved signer list. Please contact Karthik to get the email id added.`); return; }
+    if(p1.length<8){ alert("Please choose a password of at least 8 characters."); return; }
+    if(p1!==p2){ alert("The two passwords do not match."); return; }
+    if(sigP12 && !confirm("A certificate is already loaded. Create a new one anyway? Invoices signed with the old certificate stay valid.")) return;
+    const b=$("btnSigNew"), old=b.textContent; b.disabled=true; b.textContent="⏳ Creating key… (can take a few seconds)";
+    try{
+      const lib=await loadSigLib();
+      const u8=await lib.createSelfSignedP12({ commonName:cn, organization:"I Towers Exente Apartment Owners Association", role:$("newRole").value.trim(), email:em.toLowerCase(), password:p1, years });
+      download(u8, "IAOA_signing_certificate_"+cn.replace(/[^A-Za-z0-9]+/g,"_")+".p12", "application/x-pkcs12");
+      $("sigPass").value=p1; $("newPass").value=""; $("newPass2").value="";
+      await sigSetFile(u8, $("sigRemember").checked);
+    }catch(e){ alert("Could not create the certificate: "+e.message); }
+    finally{ b.disabled=false; b.textContent=old; }
+  });
 }
 
 /* ---------------- Passcode gate ---------------- */
@@ -618,15 +909,16 @@ function buildXlsx(headers,rows,widths,sheetName){
 function exportXlsx(){
   const reg=getReg();
   if(!reg.length){ alert("No documents in the register yet."); return; }
-  const headers=["Type","Number","Date","Customer","GSTIN","SAC","Against Invoice","Reason","Taxable Value","CGST","SGST","IGST","Grand Total"];
+  const headers=["Type","Number","Date","Customer","GSTIN","SAC","Against Invoice","Reason","Taxable Value","CGST","SGST","IGST","Grand Total","Signed By","Signed At","Certificate SHA-256","PDF SHA-256"];
   const rows=reg.map(r=>[
     r.type==="CREDIT"?"Credit Note":"Invoice", r.no, r.date, r.cust, r.gstin, r.sac,
-    r.origNo||"", r.reason||"", r.base, r.cgst, r.sgst, r.igst, r.total
+    r.origNo||"", r.reason||"", r.base, r.cgst, r.sgst, r.igst, r.total,
+    r.signed?r.signer:"", r.signedAt||"", r.certFp||"", r.sha256||""
   ]);
   const sum=k=>reg.reduce((a,r)=>a+r[k],0);
   const nInv=reg.filter(r=>r.type!=="CREDIT").length, nCN=reg.length-nInv;
-  rows.push([`TOTAL — ${nInv} invoice(s), ${nCN} credit note(s)`,"","","","","","","",sum("base"),sum("cgst"),sum("sgst"),sum("igst"),sum("total")]);
-  const blob=buildXlsx(headers,rows,[12,18,12,30,18,8,18,28,14,11,11,11,13],"Document Register");
+  rows.push([`TOTAL — ${nInv} invoice(s), ${nCN} credit note(s)`,"","","","","","","",sum("base"),sum("cgst"),sum("sgst"),sum("igst"),sum("total"),"","","",""]);
+  const blob=buildXlsx(headers,rows,[12,18,12,30,18,8,18,28,14,11,11,11,13,24,22,40,40],"Document Register");
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download="IAOA_Document_Register.xlsx";
@@ -637,6 +929,7 @@ function exportXlsx(){
 /* ---------------- Wiring ---------------- */
 function init(){
   gateInit();
+  sigInit();
   $("btnXlsx").addEventListener("click",exportXlsx);
   const sel=$("svc");
   SERVICES.forEach(s=>{const o=document.createElement("option");o.textContent=s.name;sel.appendChild(o);});
@@ -660,7 +953,8 @@ function init(){
       $("lblDocNo").textContent   = isCN ? "Credit Note No." : "Invoice No.";
       $("lblDocDate").textContent = isCN ? "Credit Note Date" : "Invoice Date";
       $("lblBaseAmt").textContent = isCN ? "Credit Amount (₹, before GST)" : "Base Billing Amount (₹, before GST)";
-      $("btnPdf").innerHTML       = isCN ? "⬇ Generate Credit Note PDF" : "⬇ Generate PDF (Print &rarr; Save as PDF)";
+      $("btnPdf").innerHTML       = isCN ? "⬇ Unsigned Credit Note PDF (Print &rarr; Save as PDF)" : "⬇ Unsigned PDF (Print &rarr; Save as PDF)";
+      $("btnSign").innerHTML      = isCN ? "🔏 Generate digitally signed Credit Note PDF" : "🔏 Generate digitally signed PDF";
       render();
     });
   });
@@ -683,10 +977,11 @@ function init(){
     const reg=getReg();
     if(!reg.length){ alert("No documents in the register yet."); return; }
     const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-    const head="Type,Number,Date,Customer,GSTIN,SAC,Against Invoice,Reason,Taxable Value,CGST,SGST,IGST,Grand Total\n";
+    const head="Type,Number,Date,Customer,GSTIN,SAC,Against Invoice,Reason,Taxable Value,CGST,SGST,IGST,Grand Total,Signed By,Signed At,Certificate SHA-256,PDF SHA-256\n";
     const rows=reg.map(r=>[
       r.type==="CREDIT"?"Credit Note":"Invoice", r.no, r.date, q(r.cust), r.gstin, r.sac,
-      r.origNo||"", q(r.reason||""), r.base.toFixed(2), r.cgst.toFixed(2), r.sgst.toFixed(2), r.igst.toFixed(2), r.total.toFixed(2)
+      r.origNo||"", q(r.reason||""), r.base.toFixed(2), r.cgst.toFixed(2), r.sgst.toFixed(2), r.igst.toFixed(2), r.total.toFixed(2),
+      q(r.signed?r.signer:""), r.signedAt||"", r.certFp||"", r.sha256||""
     ].join(",")).join("\n");
     const blob=new Blob([head+rows],{type:"text/csv"});
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="IAOA_Document_Register.csv"; a.click();
