@@ -7,7 +7,7 @@ The Invoice Generator (`finance/IAOA Invoice Generator.html`) can issue invoices
 1. The person issuing the invoice fills in the form as usual.
 2. They click **🔏 Generate digitally signed PDF**.
 3. The page turns the A4 preview into a PDF, adds a "Digitally signed by …" stamp in the signature box, and signs the file with the association's certificate (a PDF signature with SHA-256 and RSA, `adbe.pkcs7.detached`).
-4. The signed PDF downloads, and the invoice is logged in the register with the signer, signing time and the file's SHA-256 fingerprint.
+4. The signed PDF downloads, named after the invoice number (for example `IAOA-26-27-0192.pdf`), and the invoice is logged in the register with the signer, signing time and the file's SHA-256 fingerprint.
 
 If anyone changes even one byte of the signed PDF, Adobe Reader (and every other PDF reader that checks signatures) reports the signature as broken.
 
