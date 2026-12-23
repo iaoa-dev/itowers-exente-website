@@ -85,6 +85,32 @@ async function createSelfSignedP12({ commonName, organization, role, email, pass
   return new Uint8Array(Buffer.from(forge.asn1.toDer(p12Asn1).getBytes(), "binary"));
 }
 
+/** Renders a DOM element (the A4 invoice preview) as the only page of a new A4 PDF. */
+async function renderToPdf(el, opts, author) {
+  const canvas = await html2canvas(el, {
+    scale: opts.scale || 3, backgroundColor: "#ffffff", useCORS: true, logging: false,
+    onclone: opts.onclone,
+  });
+  const jpg = await new Promise(r => canvas.toBlob(b => b.arrayBuffer().then(r), "image/jpeg", 0.92));
+
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.setTitle(latin(opts.title || "Invoice"));
+  pdfDoc.setAuthor(latin(author || ""));
+  pdfDoc.setSubject(latin(opts.subject || ""));
+  pdfDoc.setCreator("IAOA Invoice Generator");
+  pdfDoc.setProducer("IAOA Invoice Generator (pdf-lib, @signpdf)");
+  const page = pdfDoc.addPage([A4.w, A4.h]);
+  const img = await pdfDoc.embedJpg(jpg);
+  page.drawImage(img, { x: 0, y: 0, width: A4.w, height: A4.h });
+  return { pdfDoc, page };
+}
+
+/** Same page as signElementToPdf, without a signature. Returns the PDF bytes. */
+async function elementToPdf(el, opts = {}) {
+  const { pdfDoc } = await renderToPdf(el, opts, opts.author);
+  return pdfDoc.save();
+}
+
 /**
  * Renders a DOM element (the A4 invoice preview) into a one-page A4 PDF,
  * draws a visible signature stamp, and signs it with the .p12.
@@ -96,21 +122,7 @@ async function signElementToPdf(el, p12Bytes, password, opts = {}) {
   const info = inspectP12(p12Bytes, password); // fails fast on a wrong password
   if (info.expired) throw new Error("The signing certificate has expired (valid until " + info.validTo.toDateString() + ").");
 
-  const canvas = await html2canvas(el, {
-    scale: opts.scale || 3, backgroundColor: "#ffffff", useCORS: true, logging: false,
-    onclone: opts.onclone,
-  });
-  const jpg = await new Promise(r => canvas.toBlob(b => b.arrayBuffer().then(r), "image/jpeg", 0.92));
-
-  const pdfDoc = await PDFDocument.create();
-  pdfDoc.setTitle(latin(opts.title || "Invoice"));
-  pdfDoc.setAuthor(latin(info.organization || info.commonName));
-  pdfDoc.setSubject(latin(opts.subject || ""));
-  pdfDoc.setCreator("IAOA Invoice Generator");
-  pdfDoc.setProducer("IAOA Invoice Generator (pdf-lib, @signpdf)");
-  const page = pdfDoc.addPage([A4.w, A4.h]);
-  const img = await pdfDoc.embedJpg(jpg);
-  page.drawImage(img, { x: 0, y: 0, width: A4.w, height: A4.h });
+  const { pdfDoc, page } = await renderToPdf(el, opts, info.organization || info.commonName);
 
   const signingTime = new Date();
   let widgetRect = [0, 0, 0, 0];
@@ -164,4 +176,4 @@ async function signElementToPdf(el, p12Bytes, password, opts = {}) {
   return { bytes, sha256, signer: info, signingTime };
 }
 
-window.IAOASign = { inspectP12, createSelfSignedP12, signElementToPdf, version: "1" };
+window.IAOASign = { inspectP12, createSelfSignedP12, signElementToPdf, elementToPdf, version: "2" };

@@ -44,7 +44,7 @@
   #btnPdf:hover{background:#2c4f7c}
   #btnSign{width:100%;margin-top:18px;background:var(--good);color:#fff}
   #btnSign:hover{background:#08622f}
-  #btnSign:disabled{opacity:.6;cursor:wait}
+  #btnSign:disabled,#btnPdf:disabled{opacity:.6;cursor:wait}
   #btnPdf.secondary{margin-top:8px;background:#e7ecf2;color:#243b53;font-size:12px}
   .cert-info{font-size:12px;background:#f3f6f9;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px;line-height:1.5;word-break:break-word}
   .cert-info.bad{background:#fef2f2;border-color:#fecaca;color:#991b1b}
@@ -276,7 +276,7 @@
     <textarea id="notes" rows="2">Thanks for your business.</textarea>
 
     <button id="btnSign">🔏 Generate digitally signed PDF</button>
-    <button id="btnPdf" class="secondary">⬇ Unsigned PDF (Print &rarr; Save as PDF)</button>
+    <button id="btnPdf" class="secondary">⬇ Download unsigned PDF</button>
     <div class="toast" id="toast"></div>
 
     <details id="sigPanel">
@@ -736,18 +736,39 @@ function logIssued(issuedNo, t, extra){
   setTimeout(()=>toast.style.display="none",6000);
 }
 
-let printedThisCycle=false;
+/* File name for an issued document: IAOA/26-27/0192 -> IAOA-26-27-0192.pdf */
+const pdfName = no => no.replace(/[^A-Za-z0-9.]+/g,"-").replace(/^-|-$/g,"")+".pdf";
+
+/* Runs one PDF job at a time, so a double click can't issue two numbers. */
+async function withPdfButton(btn, text, job){
+  const both=[$("btnPdf"),$("btnSign")], old=btn.innerHTML;
+  if(both.some(b=>b.disabled)) return;
+  both.forEach(b=>b.disabled=true); btn.innerHTML=text;
+  try{ await job(); }finally{ both.forEach(b=>b.disabled=false); btn.innerHTML=old; }
+}
+
+/* Undo the on-screen preview scaling in the copy of the page that becomes the PDF. */
+function unscalePreview(doc){
+  const sc=doc.getElementById("pageScaler"); if(sc){ sc.style.transform="none"; sc.style.height="auto"; }
+}
+
 function generatePdf(){
   const t=validateDoc(); if(!t) return;
-  const issuedNo = docNumber(DOC);
-  printedThisCycle=false;
-  const after = () => {
-    if(printedThisCycle) return; printedThisCycle=true;
-    logIssued(issuedNo, t);
-  };
-  window.onafterprint = after;
-  window.print();
-  setTimeout(after, 1500); // fallback for browsers that don't fire onafterprint
+  const issuedNo=docNumber(DOC), label=DOC==="CREDIT"?"Credit Note":"Tax Invoice";
+  return withPdfButton($("btnPdf"), "⏳ Creating PDF…", async()=>{
+    try{
+      const lib=await loadSigLib();
+      const bytes=await lib.elementToPdf($("page"), {
+        title:`${label} ${issuedNo}`, author:"I Towers Exente Apartment Owners Association",
+        subject:`${label} ${issuedNo} · ${$("custName").value.trim()} · ₹ ${inr(t.total)}`,
+        onclone:unscalePreview
+      });
+      download(bytes, pdfName(issuedNo), "application/pdf");
+      logIssued(issuedNo, t);
+    }catch(e){
+      console.error(e); alert("The PDF could not be created, so nothing was issued: "+(e.message||e));
+    }
+  });
 }
 
 /* ---------------- Digital signature (runs entirely in this browser) ---------------- */
@@ -829,7 +850,7 @@ function loadSigLib(){
   if(sigLib) return Promise.resolve(sigLib);
   return new Promise((res,rej)=>{
     const sc=document.createElement("script");
-    sc.src="vendor/iaoa-pdf-sign.js";
+    sc.src="vendor/iaoa-pdf-sign.js?v=2"; // raise the number when the library changes
     sc.onload=()=>{ sigLib=window.IAOASign; sigLib?res(sigLib):rej(new Error("Signing library did not load.")); };
     sc.onerror=()=>rej(new Error("Could not load the signing library (vendor/iaoa-pdf-sign.js)."));
     document.head.appendChild(sc);
@@ -869,7 +890,7 @@ function download(bytes, name, type){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([bytes],{type}));
   a.download=name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000); // slow devices may still be saving
 }
 
 async function generateSignedPdf(){
@@ -880,8 +901,7 @@ async function generateSignedPdf(){
   const issuedNo=docNumber(DOC);
   const isCN = DOC==="CREDIT";
   const label = isCN ? "Credit Note" : "Tax Invoice";
-  const old=btn.innerHTML; btn.disabled=true; btn.innerHTML="⏳ Signing…";
-  try{
+  return withPdfButton(btn, "⏳ Signing…", async()=>{ try{
     const lib=await loadSigLib();
     const pre=lib.inspectP12(sigP12, sigPwd());
     if(Object.keys(KNOWN_SIGNERS).length && !knownSigner(pre) &&
@@ -895,7 +915,7 @@ async function generateSignedPdf(){
       stampNote: `${label} ${issuedNo}`,
       onclone: doc=>{
         // Capture the page at full size, and make room for the signature stamp.
-        const sc=doc.getElementById("pageScaler"); if(sc){ sc.style.transform="none"; sc.style.height="auto"; }
+        unscalePreview(doc);
         const pg=doc.getElementById("page"), d=doc.getElementById("pDigi");
         d.style.height="15mm"; d.style.flexShrink="0"; d.style.margin="1mm 0";
         doc.querySelectorAll(".sig-img img").forEach(i=>i.style.maxHeight=pg.classList.contains("compact")?"6mm":"14mm");
@@ -904,7 +924,7 @@ async function generateSignedPdf(){
       },
       get stampRect(){ return stampRect; }
     });
-    download(result.bytes, issuedNo.replace(/[\/\\]/g,"_")+"_signed.pdf", "application/pdf");
+    download(result.bytes, pdfName(issuedNo), "application/pdf");
     logIssued(issuedNo, t, { signed:true, signer:result.signer.commonName+(result.signer.role?` (${result.signer.role})`:""), certFp:result.signer.fingerprint, sha256:result.sha256, signedAt:result.signingTime.toISOString() });
     sigShow(describeCert(result.signer));
   }catch(e){
@@ -912,7 +932,7 @@ async function generateSignedPdf(){
     const wrongPass=/password|mac|decrypt/i.test(e.message||"");
     $("sigPanel").open=true;
     sigShow(wrongPass?"Wrong certificate password. Nothing was issued.":"Signing failed, nothing was issued: "+esc(e.message||e), true);
-  }finally{ btn.disabled=false; btn.innerHTML=old; }
+  } });
 }
 
 function sigInit(){
@@ -1110,7 +1130,7 @@ function init(){
       $("lblDocNo").textContent   = isCN ? "Credit Note No." : "Invoice No.";
       $("lblDocDate").textContent = isCN ? "Credit Note Date" : "Invoice Date";
       $("lblItems").textContent = isCN ? "Items being credited (rates before GST)" : "Items (rates before GST)";
-      $("btnPdf").innerHTML       = isCN ? "⬇ Unsigned Credit Note PDF (Print &rarr; Save as PDF)" : "⬇ Unsigned PDF (Print &rarr; Save as PDF)";
+      $("btnPdf").innerHTML       = isCN ? "⬇ Download unsigned Credit Note PDF" : "⬇ Download unsigned PDF";
       $("btnSign").innerHTML      = isCN ? "🔏 Generate digitally signed Credit Note PDF" : "🔏 Generate digitally signed PDF";
       render();
     });
