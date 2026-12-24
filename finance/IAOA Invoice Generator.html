@@ -524,7 +524,8 @@ function docNumber(type){
 
 /* ---------------- Line items ---------------- */
 const round2 = n => Math.round((n+Number.EPSILON)*100)/100;
-let ITEMS = [{ svc:0, desc:"", qty:"1", rate:"" }];
+const newItem = () => ({ svc:0, desc:"", qty:"1", rate:"", gst:"yes" });
+let ITEMS = [newItem()];
 function renderItemEditor(){
   const box=$("items"); box.innerHTML="";
   ITEMS.forEach((it,i)=>{
@@ -533,7 +534,8 @@ function renderItemEditor(){
       <label>Service</label><select data-f="svc"></select>
       <label>Description</label><textarea data-f="desc" rows="2" placeholder="e.g., Maintenance charges - Sep 26"></textarea>
       <div class="row"><div><label>Qty</label><input data-f="qty" type="number" min="0" step="any"></div>
-      <div><label>Rate (₹)</label><input data-f="rate" type="number" min="0" step="0.01" placeholder="0.00"></div></div>`;
+      <div><label>Rate (₹)</label><input data-f="rate" type="number" min="0" step="0.01" placeholder="0.00"></div></div>
+      <label>GST</label><select data-f="gst"><option value="yes">With GST (18%)</option><option value="no">Without GST</option></select>`;
     const sel=d.querySelector("select");
     SERVICES.forEach((s,k)=>{ const o=document.createElement("option"); o.value=k; o.textContent=`${s.name} (${s.sac})`; sel.appendChild(o); });
     d.querySelectorAll("[data-f]").forEach(el=>{
@@ -553,14 +555,16 @@ function compute(){
   const intra = sc === HOME_STATE;
   const lines = ITEMS.map(it=>{
     const s=SERVICES[it.svc], qty=parseFloat(it.qty)||0, rate=parseFloat(it.rate)||0, base=round2(qty*rate);
-    const half=intra?round2(base*0.09):0;
-    return { name:s.name, sac:s.sac, desc:it.desc.trim(), qty, rate, base, cgst:half, sgst:half, igst:intra?0:round2(base*0.18) };
+    const taxed=it.gst!=="no", half=taxed&&intra?round2(base*0.09):0;
+    return { name:s.name, sac:s.sac, desc:it.desc.trim(), qty, rate, base, taxed, cgst:half, sgst:half, igst:taxed&&!intra?round2(base*0.18):0 };
   });
   const sum = (a,k) => round2(a.reduce((n,l)=>n+l[k],0));
   const tot = a => ({ base:sum(a,"base"), cgst:sum(a,"cgst"), sgst:sum(a,"sgst"), igst:sum(a,"igst") });
-  const bySac = [...new Set(lines.map(l=>l.sac))].map(sac=>({ sac, ...tot(lines.filter(l=>l.sac===sac)) }));
+  const keyOf = l => l.sac+"|"+l.taxed;
+  const bySac = [...new Set(lines.map(keyOf))].map(k=>{ const a=lines.filter(l=>keyOf(l)===k); return { sac:a[0].sac, taxed:a[0].taxed, ...tot(a) }; });
   const all = tot(lines);
-  return { gstin, sc, intra, lines, bySac, ...all, total:round2(all.base+all.cgst+all.sgst+all.igst) };
+  return { gstin, sc, intra, lines, bySac, anyTax:lines.some(l=>l.taxed), allTax:lines.every(l=>l.taxed),
+    taxable:sum(lines.filter(l=>l.taxed),"base"), noGst:sum(lines.filter(l=>!l.taxed),"base"), ...all, total:round2(all.base+all.cgst+all.sgst+all.igst) };
 }
 
 const isoDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -613,20 +617,24 @@ function render(){
   $("pNotesBox").style.display = $("notes").value.trim() ? "" : "none";
 
   // Items and HSN/SAC summary
-  const taxes = t.intra ? [["CGST","cgst","9%"],["SGST","sgst","9%"]] : [["IGST","igst","18%"]];
+  const taxes = !t.anyTax ? [] : t.intra ? [["CGST","cgst","9%"],["SGST","sgst","9%"]] : [["IGST","igst","18%"]];
+  const rs = taxes.length ? ' rowspan="2"' : "";   // no second heading row when there are no tax columns
+  const showSac = t.anyTax;                         // no SAC column or summary when nothing is taxed
+  const pct = (r,x) => r.taxed ? x[2] : "0%";
   $("pItems").innerHTML =
-    `<tr><th rowspan="2" class="ctr">#</th><th rowspan="2" style="text-align:left">Item &amp; Description</th><th rowspan="2" style="text-align:left">HSN<br>/SAC</th><th rowspan="2" class="num">Qty</th><th rowspan="2" class="num">Rate</th>`+
-    taxes.map(x=>`<th colspan="2" class="ctr">${x[0]}</th>`).join("")+`<th rowspan="2" class="num last">Amount</th></tr><tr>`+
-    taxes.map(()=>`<th class="num">%</th><th class="num">Amt</th>`).join("")+`</tr>`+
-    t.lines.map((l,i)=>`<tr><td class="ctr">${i+1}</td><td>${esc(l.name)}${l.desc?`<div class="it-desc">${esc(l.desc)}</div>`:""}</td><td>${l.sac}</td><td class="num">${inr(l.qty)}</td><td class="num">${inr(l.rate)}</td>`+
-      taxes.map(x=>`<td class="num">${x[2]}</td><td class="num">${inr(l[x[1]])}</td>`).join("")+`<td class="num last">${inr(l.base)}</td></tr>`).join("");
+    `<tr><th${rs} class="ctr">#</th><th${rs} style="text-align:left">Item &amp; Description</th>${showSac?`<th${rs} style="text-align:left">HSN<br>/SAC</th>`:""}<th${rs} class="num">Qty</th><th${rs} class="num">Rate</th>`+
+    taxes.map(x=>`<th colspan="2" class="ctr">${x[0]}</th>`).join("")+`<th${rs} class="num last">Amount</th></tr>`+
+    (taxes.length?`<tr>`+taxes.map(()=>`<th class="num">%</th><th class="num">Amt</th>`).join("")+`</tr>`:"")+
+    t.lines.map((l,i)=>`<tr><td class="ctr">${i+1}</td><td>${esc(l.name)}${l.desc?`<div class="it-desc">${esc(l.desc)}</div>`:""}</td>${showSac?`<td>${l.sac}</td>`:""}<td class="num">${inr(l.qty)}</td><td class="num">${inr(l.rate)}</td>`+
+      taxes.map(x=>`<td class="num">${pct(l,x)}</td><td class="num">${inr(l[x[1]])}</td>`).join("")+`<td class="num last">${inr(l.base)}</td></tr>`).join("");
   const taxOf = r => taxes.reduce((n,x)=>n+r[x[1]],0);
+  $("pHsn").style.display = document.querySelector(".hsn-h").style.display = showSac ? "" : "none";
   $("pHsn").innerHTML =
-    `<tr><th rowspan="2" style="text-align:left;vertical-align:middle">HSN/SAC</th><th rowspan="2" class="num" style="vertical-align:middle">Taxable Amount</th>`+
-    taxes.map(x=>`<th colspan="2" class="ctr">${x[0]}</th>`).join("")+`<th rowspan="2" class="num last">Total Tax<br>Amount</th></tr><tr>`+
-    taxes.map(()=>`<th class="num">Rate</th><th class="num">Amount</th>`).join("")+`</tr>`+
-    t.bySac.map(r=>`<tr><td>${r.sac}</td><td class="num">${inr(r.base)}</td>`+taxes.map(x=>`<td class="num">${x[2]}</td><td class="num">${inr(r[x[1]])}</td>`).join("")+`<td class="num last">${inr(taxOf(r))}</td></tr>`).join("")+
-    `<tr><td>Total</td><td class="num"><b>${inr(t.base)}</b></td>`+taxes.map(x=>`<td colspan="2" class="num"><b>${inr(t[x[1]])}</b></td>`).join("")+`<td class="num last"><b>${inr(taxOf(t))}</b></td></tr>`;
+    `<tr><th${rs} style="text-align:left;vertical-align:middle">HSN/SAC</th><th${rs} class="num${taxes.length?"":" last"}" style="vertical-align:middle">${t.allTax?"Taxable Amount":"Amount before GST"}</th>`+
+    taxes.map(x=>`<th colspan="2" class="ctr">${x[0]}</th>`).join("")+(taxes.length?`<th${rs} class="num last">Total Tax<br>Amount</th></tr><tr>`+
+    taxes.map(()=>`<th class="num">Rate</th><th class="num">Amount</th>`).join(""):"")+`</tr>`+
+    t.bySac.map(r=>`<tr><td>${r.sac}</td><td class="num${taxes.length?"":" last"}">${inr(r.base)}</td>`+taxes.map(x=>`<td class="num">${pct(r,x)}</td><td class="num">${inr(r[x[1]])}</td>`).join("")+(taxes.length?`<td class="num last">${inr(taxOf(r))}</td>`:"")+`</tr>`).join("")+
+    `<tr><td>Total</td><td class="num${taxes.length?"":" last"}"><b>${inr(t.base)}</b></td>`+taxes.map(x=>`<td colspan="2" class="num"><b>${inr(t[x[1]])}</b></td>`).join("")+(taxes.length?`<td class="num last"><b>${inr(taxOf(t))}</b></td>`:"")+`</tr>`;
 
   // Totals
   $("pTotals").innerHTML = `<tr><td>Sub Total</td><td class="num">${inr(t.base)}</td></tr>`+
@@ -634,7 +642,7 @@ function render(){
     `<tr class="b"><td>${isCN?"Total Credit":"Total"}</td><td class="num">₹${inr(t.total)}</td></tr>`+
     (isCN?"":`<tr class="b"><td>Balance Due</td><td class="num">₹${inr(t.total)}</td></tr>`);
   $("pWords").textContent = t.total>0 ? amountInWords(t.total) : "—";
-  $("taxHint").textContent = (t.intra ? `CGST ₹${inr(t.cgst)} + SGST ₹${inr(t.sgst)}` : `Inter-state: IGST ₹${inr(t.igst)}`)+` → ${isCN?"Total Credit":"Total"} ₹${inr(t.total)}`;
+  $("taxHint").textContent = (!t.anyTax ? "No GST on this document" : t.intra ? `CGST ₹${inr(t.cgst)} + SGST ₹${inr(t.sgst)}` : `Inter-state: IGST ₹${inr(t.igst)}`)+` → ${isCN?"Total Credit":"Total"} ₹${inr(t.total)}`;
 
   // Payment QR: only when there is an amount to pay
   const showQr = !isCN && t.total>0;
@@ -720,10 +728,10 @@ function logIssued(issuedNo, t, extra){
   reg.push(Object.assign({
     type:DOC, no:issuedNo, date:fmtDate(new Date($("invDate").value+"T00:00:00")),
     cust:$("custName").value.trim(), gstin:t.gstin||"Unregistered",
-    sac:t.bySac.map(r=>r.sac).join(" / "),
+    sac:[...new Set(t.bySac.map(r=>r.sac))].join(" / "),
     origNo: isCN ? ($("origNo").value.trim()||"") : "",
     reason: isCN ? CN_REASONS[$("cnReason").selectedIndex] : "",
-    base:t.base, cgst:t.cgst, sgst:t.sgst, igst:t.igst, total:t.total
+    base:t.taxable, noGst:t.noGst, cgst:t.cgst, sgst:t.sgst, igst:t.igst, total:t.total
   }, extra||{}));
   store.set(K.reg,JSON.stringify(reg));
   const c=cfg();
@@ -1081,16 +1089,16 @@ function buildXlsx(headers,rows,widths,sheetName){
 function exportXlsx(){
   const reg=getReg();
   if(!reg.length){ alert("No documents in the register yet."); return; }
-  const headers=["Type","Number","Date","Customer","GSTIN","SAC","Against Invoice","Reason","Taxable Value","CGST","SGST","IGST","Grand Total","Signed By","Signed At","Certificate SHA-256","PDF SHA-256"];
+  const headers=["Type","Number","Date","Customer","GSTIN","SAC","Against Invoice","Reason","Taxable Value","CGST","SGST","IGST","Grand Total","Signed By","Signed At","Certificate SHA-256","PDF SHA-256","Without GST Value"];
   const rows=reg.map(r=>[
     r.type==="CREDIT"?"Credit Note":"Invoice", r.no, r.date, r.cust, r.gstin, r.sac,
     r.origNo||"", r.reason||"", r.base, r.cgst, r.sgst, r.igst, r.total,
-    r.signed?r.signer:"", r.signedAt||"", r.certFp||"", r.sha256||""
+    r.signed?r.signer:"", r.signedAt||"", r.certFp||"", r.sha256||"", r.noGst||0
   ]);
-  const sum=k=>reg.reduce((a,r)=>a+r[k],0);
+  const sum=k=>reg.reduce((a,r)=>a+(r[k]||0),0);
   const nInv=reg.filter(r=>r.type!=="CREDIT").length, nCN=reg.length-nInv;
-  rows.push([`TOTAL — ${nInv} invoice(s), ${nCN} credit note(s)`,"","","","","","","",sum("base"),sum("cgst"),sum("sgst"),sum("igst"),sum("total"),"","","",""]);
-  const blob=buildXlsx(headers,rows,[12,18,12,30,18,8,18,28,14,11,11,11,13,24,22,40,40],"Document Register");
+  rows.push([`TOTAL — ${nInv} invoice(s), ${nCN} credit note(s)`,"","","","","","","",sum("base"),sum("cgst"),sum("sgst"),sum("igst"),sum("total"),"","","","",sum("noGst")]);
+  const blob=buildXlsx(headers,rows,[12,18,12,30,18,8,18,28,14,11,11,11,13,24,22,40,40,18],"Document Register");
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download="IAOA_Document_Register.xlsx";
@@ -1104,7 +1112,7 @@ function init(){
   sigInit();
   $("btnXlsx").addEventListener("click",exportXlsx);
   renderItemEditor();
-  $("btnAddItem").addEventListener("click",()=>{ ITEMS.push({ svc:0, desc:"", qty:"1", rate:"" }); renderItemEditor(); render(); });
+  $("btnAddItem").addEventListener("click",()=>{ ITEMS.push(newItem()); renderItemEditor(); render(); });
   $("terms").addEventListener("change",()=>{ syncDueDate(); render(); });
   $("invDate").addEventListener("change",()=>{ syncDueDate(); render(); });
   $("dueDate").addEventListener("input",()=>{ $("terms").value="custom"; render(); });
@@ -1155,11 +1163,11 @@ function init(){
     const reg=getReg();
     if(!reg.length){ alert("No documents in the register yet."); return; }
     const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-    const head="Type,Number,Date,Customer,GSTIN,SAC,Against Invoice,Reason,Taxable Value,CGST,SGST,IGST,Grand Total,Signed By,Signed At,Certificate SHA-256,PDF SHA-256\n";
+    const head="Type,Number,Date,Customer,GSTIN,SAC,Against Invoice,Reason,Taxable Value,CGST,SGST,IGST,Grand Total,Signed By,Signed At,Certificate SHA-256,PDF SHA-256,Without GST Value\n";
     const rows=reg.map(r=>[
       r.type==="CREDIT"?"Credit Note":"Invoice", r.no, r.date, q(r.cust), r.gstin, r.sac,
       r.origNo||"", q(r.reason||""), r.base.toFixed(2), r.cgst.toFixed(2), r.sgst.toFixed(2), r.igst.toFixed(2), r.total.toFixed(2),
-      q(r.signed?r.signer:""), r.signedAt||"", r.certFp||"", r.sha256||""
+      q(r.signed?r.signer:""), r.signedAt||"", r.certFp||"", r.sha256||"", (r.noGst||0).toFixed(2)
     ].join(",")).join("\n");
     const blob=new Blob([head+rows],{type:"text/csv"});
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="IAOA_Document_Register.csv"; a.click();
