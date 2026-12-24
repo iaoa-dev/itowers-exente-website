@@ -451,7 +451,8 @@ const SERVICES = [
   { name:"Personal Training & Gym",       sac:"999723" },
   { name:"Rent - Non-residential property leasing services", sac:"997212" },
   { name:"Maintenance - Non Members",     sac:"999599" },
-  { name:"Events & Exhibition",           sac:"998596" }
+  { name:"Events & Exhibition",           sac:"998596" },
+  { name:"Electricity Reimbursement Recovery", sac:"" }   // no SAC code
 ];
 const HOME_STATE = "29"; // Karnataka
 /* Contents of the association's Axis Bank merchant QR (EXENTE, MID 037349006770062), unchanged.
@@ -537,7 +538,7 @@ function renderItemEditor(){
       <div><label>Rate (₹)</label><input data-f="rate" type="number" min="0" step="0.01" placeholder="0.00"></div></div>
       <label>GST</label><select data-f="gst"><option value="yes">With GST (18%)</option><option value="no">Without GST</option></select>`;
     const sel=d.querySelector("select");
-    SERVICES.forEach((s,k)=>{ const o=document.createElement("option"); o.value=k; o.textContent=`${s.name} (${s.sac})`; sel.appendChild(o); });
+    SERVICES.forEach((s,k)=>{ const o=document.createElement("option"); o.value=k; o.textContent=s.sac?`${s.name} (${s.sac})`:s.name; sel.appendChild(o); });
     d.querySelectorAll("[data-f]").forEach(el=>{
       el.value=it[el.dataset.f];
       el.addEventListener("input",()=>{ it[el.dataset.f]=el.value; render(); });
@@ -625,7 +626,7 @@ function render(){
     `<tr><th${rs} class="ctr">#</th><th${rs} style="text-align:left">Item &amp; Description</th>${showSac?`<th${rs} style="text-align:left">HSN<br>/SAC</th>`:""}<th${rs} class="num">Qty</th><th${rs} class="num">Rate</th>`+
     taxes.map(x=>`<th colspan="2" class="ctr">${x[0]}</th>`).join("")+`<th${rs} class="num last">Amount</th></tr>`+
     (taxes.length?`<tr>`+taxes.map(()=>`<th class="num">%</th><th class="num">Amt</th>`).join("")+`</tr>`:"")+
-    t.lines.map((l,i)=>`<tr><td class="ctr">${i+1}</td><td>${esc(l.name)}${l.desc?`<div class="it-desc">${esc(l.desc)}</div>`:""}</td>${showSac?`<td>${l.sac}</td>`:""}<td class="num">${inr(l.qty)}</td><td class="num">${inr(l.rate)}</td>`+
+    t.lines.map((l,i)=>`<tr><td class="ctr">${i+1}</td><td>${esc(l.name)}${l.desc?`<div class="it-desc">${esc(l.desc)}</div>`:""}</td>${showSac?`<td>${l.sac||"—"}</td>`:""}<td class="num">${inr(l.qty)}</td><td class="num">${inr(l.rate)}</td>`+
       taxes.map(x=>`<td class="num">${pct(l,x)}</td><td class="num">${inr(l[x[1]])}</td>`).join("")+`<td class="num last">${inr(l.base)}</td></tr>`).join("");
   const taxOf = r => taxes.reduce((n,x)=>n+r[x[1]],0);
   $("pHsn").style.display = document.querySelector(".hsn-h").style.display = showSac ? "" : "none";
@@ -633,7 +634,7 @@ function render(){
     `<tr><th${rs} style="text-align:left;vertical-align:middle">HSN/SAC</th><th${rs} class="num${taxes.length?"":" last"}" style="vertical-align:middle">${t.allTax?"Taxable Amount":"Amount before GST"}</th>`+
     taxes.map(x=>`<th colspan="2" class="ctr">${x[0]}</th>`).join("")+(taxes.length?`<th${rs} class="num last">Total Tax<br>Amount</th></tr><tr>`+
     taxes.map(()=>`<th class="num">Rate</th><th class="num">Amount</th>`).join(""):"")+`</tr>`+
-    t.bySac.map(r=>`<tr><td>${r.sac}</td><td class="num${taxes.length?"":" last"}">${inr(r.base)}</td>`+taxes.map(x=>`<td class="num">${pct(r,x)}</td><td class="num">${inr(r[x[1]])}</td>`).join("")+(taxes.length?`<td class="num last">${inr(taxOf(r))}</td>`:"")+`</tr>`).join("")+
+    t.bySac.map(r=>`<tr><td>${r.sac||"—"}</td><td class="num${taxes.length?"":" last"}">${inr(r.base)}</td>`+taxes.map(x=>`<td class="num">${pct(r,x)}</td><td class="num">${inr(r[x[1]])}</td>`).join("")+(taxes.length?`<td class="num last">${inr(taxOf(r))}</td>`:"")+`</tr>`).join("")+
     `<tr><td>Total</td><td class="num${taxes.length?"":" last"}"><b>${inr(t.base)}</b></td>`+taxes.map(x=>`<td colspan="2" class="num"><b>${inr(t[x[1]])}</b></td>`).join("")+(taxes.length?`<td class="num last"><b>${inr(taxOf(t))}</b></td>`:"")+`</tr>`;
 
   // Totals
@@ -728,7 +729,7 @@ function logIssued(issuedNo, t, extra){
   reg.push(Object.assign({
     type:DOC, no:issuedNo, date:fmtDate(new Date($("invDate").value+"T00:00:00")),
     cust:$("custName").value.trim(), gstin:t.gstin||"Unregistered",
-    sac:[...new Set(t.bySac.map(r=>r.sac))].join(" / "),
+    sac:[...new Set(t.bySac.map(r=>r.sac))].filter(Boolean).join(" / "),
     origNo: isCN ? ($("origNo").value.trim()||"") : "",
     reason: isCN ? CN_REASONS[$("cnReason").selectedIndex] : "",
     base:t.taxable, noGst:t.noGst, cgst:t.cgst, sgst:t.sgst, igst:t.igst, total:t.total
