@@ -1,0 +1,57 @@
+/* ── Sponsored section ── */
+#sponsors-section {
+  font-family: 'Outfit', sans-serif;
+  padding: 5rem 1.5rem;
+  background: #fff;
+  border-top: 1px solid #e8e3d8;
+}
+#sponsors-section .sp-inner { max-width: 72rem; margin: 0 auto; }
+#sponsors-section .sp-header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 2.5rem; }
+#sponsors-section .sp-eyebrow { font-size: 0.68rem; letter-spacing: 0.2em; font-weight: 600; color: #8a7d5a; display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+#sponsors-section .sp-eyebrow::before { content:''; display:inline-block; width:1.8rem; height:1px; background:#8a7d5a; }
+#sponsors-section .sp-heading { font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 500; color: #1a1a1a; margin: 0; line-height: 1.2; }
+#sponsors-section .sp-advertise { font-size: 0.82rem; color: #1A3622; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+#sponsors-section .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
+#sponsors-section .sp-card {
+  border: 1.5px solid #e8e3d8; border-radius: 16px; overflow: hidden;
+  background: #faf8f4; transition: box-shadow 0.2s, transform 0.2s;
+  text-decoration: none; color: inherit; display: flex; flex-direction: column;
+}
+#sponsors-section .sp-card:hover { box-shadow: 0 6px 24px rgba(0,0,0,0.09); transform: translateY(-2px); }
+#sponsors-section .sp-card-img {
+  height: 160px; background: #f0ece3; display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+#sponsors-section .sp-card-img img { width: 100%; height: 100%; object-fit: cover; }
+#sponsors-section .sp-card-img .sp-placeholder {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; height: 100%; background: linear-gradient(135deg, #e8e3d8, #f5f1e8);
+  color: #aaa; font-size: 0.75rem; letter-spacing: 0.1em; gap: 0.5rem;
+}
+#sponsors-section .sp-card-img .sp-placeholder svg { opacity: 0.4; }
+#sponsors-section .sp-badge {
+  position: absolute; top: 10px; right: 10px; font-size: 0.6rem; letter-spacing: 0.12em;
+  font-weight: 700; color: #fff; background: rgba(0,0,0,0.45); padding: 3px 8px;
+  border-radius: 999px; text-transform: uppercase;
+}
+#sponsors-section .sp-card-body { padding: 1.25rem 1.25rem 1.5rem; flex: 1; display: flex; flex-direction: column; gap: 0.4rem; }
+#sponsors-section .sp-card-name { font-size: 1rem; font-weight: 600; color: #1a1a1a; }
+#sponsors-section .sp-card-tagline { font-size: 0.82rem; color: #666; line-height: 1.5; flex: 1; }
+#sponsors-section .sp-card-cta {
+  margin-top: 1rem; display: inline-flex; align-items: center; gap: 0.35rem;
+  font-size: 0.8rem; font-weight: 500; color: #1A3622; padding: 0.5rem 1rem;
+  border: 1.5px solid #1A3622; border-radius: 999px; width: fit-content;
+  transition: background 0.2s, color 0.2s;
+}
+#sponsors-section .sp-card:hover .sp-card-cta { background: #1A3622; color: #fff; }
+#sponsors-section .sp-empty {
+  border: 2px dashed #d4cfc4; border-radius: 16px; min-height: 280px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.75rem; color: #aaa; font-size: 0.85rem; text-align: center; padding: 2rem;
+  background: #faf8f4;
+}
+#sponsors-section .sp-empty-icon { font-size: 2rem; opacity: 0.5; }
+#sponsors-section .sp-empty strong { color: #888; font-size: 0.9rem; }
+#sponsors-section .sp-footer { margin-top: 2rem; text-align: center; font-size: 0.82rem; color: #888; }
+#sponsors-section .sp-footer a { color: #1A3622; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+

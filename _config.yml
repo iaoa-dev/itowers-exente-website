@@ -1,0 +1,3 @@
+# GitHub Pages: do not publish the React source folder.
+exclude:
+  - frontend

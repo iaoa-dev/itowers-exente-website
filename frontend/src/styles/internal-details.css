@@ -1,0 +1,98 @@
+/* Internal Details section */
+#internal-details-section {
+  font-family: 'Outfit', sans-serif;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem 1rem;
+}
+#internal-details-section .id-eyebrow {
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  color: #8a7d5a;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+#internal-details-section .id-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 2rem;
+  height: 1px;
+  background: #8a7d5a;
+}
+#internal-details-section h2 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.2rem;
+  font-weight: 500;
+  color: #1a1a1a;
+  margin: 0 0 0.5rem;
+}
+#internal-details-section .id-subtitle {
+  color: #666;
+  font-size: 0.95rem;
+  margin-bottom: 2rem;
+}
+#internal-details-section .id-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+#internal-details-section .id-card {
+  background: #fff;
+  border: 1px solid #e8e3d8;
+  border-radius: 12px;
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+#internal-details-section .id-card:hover {
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  border-color: #c8b97a;
+}
+#internal-details-section .id-card-icon {
+  font-size: 1.6rem;
+  margin-bottom: 0.25rem;
+}
+#internal-details-section .id-card-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+#internal-details-section .id-card-desc {
+  font-size: 0.85rem;
+  color: #777;
+  line-height: 1.5;
+  flex: 1;
+}
+#internal-details-section .id-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  background: #1A3622;
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.2s;
+  width: fit-content;
+}
+#internal-details-section .id-btn:hover { background: #2a5035; }
+#internal-details-section .id-btn.outline {
+  background: transparent;
+  color: #1A3622;
+  border: 1.5px solid #1A3622;
+}
+#internal-details-section .id-btn.outline:hover { background: #f0f5f1; }
+#internal-details-section .id-divider {
+  border: none;
+  border-top: 1px solid #e8e3d8;
+  margin: 0 0 2.5rem;
+}
