@@ -5,7 +5,7 @@ export const InternalDetails = () => (
     <p className="id-eyebrow">INTERNAL DETAILS</p>
     <h2>Society Information Hub</h2>
     <p className="id-subtitle">
-      Access SOPs, financial reports and important updates — for residents only.
+      Access SOPs and important updates — for residents only.
     </p>
     <div className="id-grid">
       <div className="id-card">
@@ -15,16 +15,6 @@ export const InternalDetails = () => (
           Standard operating procedures for maintenance, security, visitor management and common area usage.
         </div>
         <a className="id-btn outline" href="/sops/move-in-move-out.html">Move-In / Move-Out SOP →</a>
-      </div>
-      <div className="id-card">
-        <div className="id-card-icon">💰</div>
-        <div className="id-card-title">Financials</div>
-        <div className="id-card-desc">
-          Monthly and annual financial statements, maintenance collection status, and expense breakdowns.
-        </div>
-        <a className="id-btn" href="https://iaoa-expense.netlify.app/" target="_blank" rel="noopener">
-          Open Financials ↗
-        </a>
       </div>
       <div className="id-card">
         <div className="id-card-icon">📢</div>
