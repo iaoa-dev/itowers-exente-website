@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <!-- Google AdSense -->
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5772428739066020" crossorigin="anonymous"></script>
+        <!-- Google tag (gtag.js) -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-1Q1C6XSSH6"></script>
+        <script>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-1Q1C6XSSH6');
+
+          /* Track SPA page views on every React Router navigation */
+          (function() {
+            function sendPageView() {
+              gtag('event', 'page_view', {
+                page_path: window.location.pathname + window.location.search,
+                page_title: document.title,
+                page_location: window.location.href
+              });
+            }
+            /* Intercept pushState and replaceState */
+            ['pushState', 'replaceState'].forEach(function(method) {
+              var orig = history[method];
+              history[method] = function() {
+                orig.apply(this, arguments);
+                sendPageView();
+              };
+            });
+            /* Also catch back/forward navigation */
+            window.addEventListener('popstate', sendPageView);
+          })();
+        </script>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#1A3622" />
+        <meta name="description" content="iTowers Exente is a premium gated community by Kolte-Patil in Electronic City, Bengaluru. 438 homes with rooftop pool, gym, clubhouse, tennis & basketball courts. Official resident portal." />
+        <meta name="keywords" content="iTowers Exente, Kolte-Patil iTowers Exente, Electronic City apartments, gated community Bengaluru, iTowers Exente residents, Konappana Agrahara, iTowers Exente portal" />
+        <link rel="canonical" href="https://itowersexente.com/" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;600;700&display=swap"
+            rel="stylesheet"
+        />
+        <!-- Open Graph / WhatsApp / social preview -->
+        <meta property="og:type"        content="website" />
+        <meta property="og:url"         content="https://itowersexente.com/" />
+        <meta property="og:title"       content="iTowers Exente — Official Resident Community Portal" />
+        <meta property="og:description" content="Official community portal for Kolte-Patil iTowers Exente residents. Access SOPs, financials, amenities info and contact the association — Electronic City, Bengaluru." />
+        <meta property="og:image"       content="https://itowersexente.com/images/overview.jpg" />
+        <meta property="og:image:width"  content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:site_name"    content="iTowers Exente Community Portal" />
+        <meta property="og:locale"       content="en_IN" />
+        <meta name="twitter:card"        content="summary_large_image" />
+        <meta name="twitter:title"       content="iTowers Exente — Official Resident Community Portal" />
+        <meta name="twitter:description" content="Official community portal for Kolte-Patil iTowers Exente residents, Electronic City, Bengaluru." />
+        <meta name="twitter:image"       content="https://itowersexente.com/images/overview.jpg" />
+        <meta name="robots" content="index, follow" />
+        <meta name="geo.region" content="IN-KA" />
+        <meta name="geo.placename" content="Electronic City, Bengaluru" />
+        <meta name="geo.position" content="12.8456;77.6603" />
+        <meta name="ICBM" content="12.8456, 77.6603" />
+        <link rel="icon" type="image/png" href="/favicon.png" />
+        <link rel="apple-touch-icon" href="/favicon.png" />
+        <title>iTowers Exente — Kolte-Patil Gated Community, Electronic City Bengaluru</title>
+        <!-- Structured Data: Residential Community -->
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "ApartmentComplex",
+          "name": "iTowers Exente",
+          "alternateName": "Kolte-Patil iTowers Exente",
+          "url": "https://itowersexente.com/",
+          "logo": "https://itowersexente.com/black_logo.png",
+          "image": "https://itowersexente.com/images/overview.jpg",
+          "description": "iTowers Exente is a premium gated residential community by Kolte-Patil Developers in Electronic City, Bengaluru, offering 438 homes with world-class amenities.",
+          "numberOfRooms": "438",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Konappana Agrahara",
+            "addressLocality": "Electronic City",
+            "addressRegion": "Karnataka",
+            "postalCode": "560100",
+            "addressCountry": "IN"
+          },
+          "geo": {
+            "@type": "GeoCoordinates",
+            "latitude": "12.8456",
+            "longitude": "77.6603"
+          },
+          "amenityFeature": [
+            { "@type": "LocationFeatureSpecification", "name": "Rooftop Infinity Pool", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Gymnasium", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Clubhouse", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Tennis Court", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Basketball Court", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Squash Court", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Landscaped Gardens", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Kids Play Zone", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "Jogging Track", "value": true },
+            { "@type": "LocationFeatureSpecification", "name": "24/7 Security", "value": true }
+          ],
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "email": "iaoa@itowersexente.com",
+            "contactType": "Residents Association"
+          },
+          "sameAs": [
+            "https://www.koltepatil.com/"
+          ]
+        }
+        </script>
+        <script>
+          // Restore path after GitHub Pages 404.html redirect
+          (function() {
+            var qs = window.location.search;
+            if (qs.indexOf('?p=') === 0 || qs.indexOf('&p=') !== -1) {
+              var params = new URLSearchParams(qs);
+              var path = params.get('p');
+              var hash = params.get('h') || '';
+              if (path) {
+                window.history.replaceState(null, null, path + hash);
+              }
+            }
+          })();
+        </script>
+        <!-- Rich structured data: ApartmentComplex + Organization + FAQ -->
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "ApartmentComplex",
+              "name": "iTowers Exente",
+              "alternateName": "Kolte-Patil iTowers Exente",
+              "url": "https://itowersexente.com",
+              "description": "Premium gated community by Kolte-Patil in Electronic City, Bengaluru. 438 homes across 5 towers with 18 world-class amenities including rooftop infinity pool, gym, library, clubhouse and more.",
+              "address": {
+                "@type": "PostalAddress",
+                "streetAddress": "Konappana Agrahara",
+                "addressLocality": "Electronic City",
+                "addressRegion": "Karnataka",
+                "postalCode": "560100",
+                "addressCountry": "IN"
+              },
+              "geo": {
+                "@type": "GeoCoordinates",
+                "latitude": 12.8399,
+                "longitude": 77.6770
+              },
+              "numberOfRooms": "438",
+              "amenityFeature": [
+                { "@type": "LocationFeatureSpecification", "name": "Rooftop Infinity Pool", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Gymnasium", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Digital Library", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Clubhouse", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Tennis Court", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Basketball Court", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Kids Play Zone", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Jogging Track", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Landscaped Gardens", "value": true },
+                { "@type": "LocationFeatureSpecification", "name": "Creche", "value": true }
+              ],
+              "telephone": "",
+              "email": "iaoa@itowersexente.com",
+              "image": "https://itowersexente.com/images/overview.jpg",
+              "sameAs": ["https://itowersexente.com"]
+            },
+            {
+              "@type": "Organization",
+              "name": "iTowers Exente Residents Association",
+              "alternateName": "IAOA",
+              "url": "https://itowersexente.com",
+              "email": "iaoa@itowersexente.com",
+              "address": {
+                "@type": "PostalAddress",
+                "streetAddress": "Konappana Agrahara",
+                "addressLocality": "Electronic City",
+                "addressRegion": "Karnataka",
+                "postalCode": "560100",
+                "addressCountry": "IN"
+              }
+            },
+            {
+              "@type": "FAQPage",
+              "mainEntity": [
+                {
+                  "@type": "Question",
+                  "name": "Where is iTowers Exente located?",
+                  "acceptedAnswer": { "@type": "Answer", "text": "iTowers Exente is located in Konappana Agrahara, Electronic City, Bengaluru — 560100, Karnataka, India. It is a 10-minute walk from Infosys, TCS, GE and major tech campuses." }
+                },
+                {
+                  "@type": "Question",
+                  "name": "How many homes are in iTowers Exente?",
+                  "acceptedAnswer": { "@type": "Answer", "text": "iTowers Exente has 438 homes (2 and 3 BHK apartments) spread across 5 towers, each 24 floors high, on 4 acres of land." }
+                },
+                {
+                  "@type": "Question",
+                  "name": "What amenities does iTowers Exente have?",
+                  "acceptedAnswer": { "@type": "Answer", "text": "iTowers Exente has 18 world-class amenities including a rooftop infinity pool, state-of-the-art gym, Aristotle Digital Library, clubhouse and banquet hall, tennis and basketball courts, kids play zone, jogging track, landscaped gardens and a creche." }
+                },
+                {
+                  "@type": "Question",
+                  "name": "How do visitors get a pass to enter iTowers Exente?",
+                  "acceptedAnswer": { "@type": "Answer", "text": "Visitors can be pre-approved by residents on the MyGate app, or stop by the gate security desk to be buzzed in. All visitors must be registered in MyGate." }
+                },
+                {
+                  "@type": "Question",
+                  "name": "How to contact iTowers Exente management?",
+                  "acceptedAnswer": { "@type": "Answer", "text": "Contact the iTowers Exente management office at iaoa@itowersexente.com or use the contact form at itowersexente.com/contact." }
+                }
+              ]
+            }
+          ]
+        }
+        </script>
+    </head>
+    <body>
+        <noscript>You need to enable JavaScript to run this app.</noscript>
+        <div id="root"></div>
+        <script type="module" src="/src/main.jsx"></script>
+    </body>
+</html>

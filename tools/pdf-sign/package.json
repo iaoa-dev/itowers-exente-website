@@ -1,0 +1,21 @@
+{
+  "name": "iaoa-pdf-sign",
+  "private": true,
+  "description": "Builds finance/vendor/iaoa-pdf-sign.js, the in-browser PDF signing bundle used by the IAOA Invoice Generator.",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --minify --format=iife --target=es2019 --legal-comments=eof --inject:buffer-shim.js --outfile=../../finance/vendor/iaoa-pdf-sign.js"
+  },
+  "dependencies": {
+    "@signpdf/placeholder-pdf-lib": "4.1.0",
+    "@signpdf/signer-p12": "4.1.0",
+    "@signpdf/signpdf": "4.1.0",
+    "@signpdf/utils": "4.1.0",
+    "buffer": "6.0.3",
+    "html2canvas": "1.4.1",
+    "node-forge": "1.4.4",
+    "pdf-lib": "1.17.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
