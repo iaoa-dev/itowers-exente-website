@@ -25,7 +25,7 @@ const PAGES = {
   },
   "/residents": {
     title: "Residents Portal — iTowers Exente | SOPs & Resources",
-    desc: "Resident resources for iTowers Exente homeowners and tenants — society financials, move-in SOPs, policies, FM contacts and community guidelines.",
+    desc: "Resident resources for iTowers Exente homeowners and tenants — move-in SOPs, policies, FM contacts and community guidelines.",
   },
   "/policies": {
     title: "Community Policies — iTowers Exente | Rules & Guidelines",
